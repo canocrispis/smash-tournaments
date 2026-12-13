@@ -109,6 +109,14 @@
       box-shadow: 0 8px 24px -6px rgba(255, 42, 85, 0.28);
     }
 
+    /* Líneas conectoras estilizadas de la bracket */
+    .bracket-line {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.25s ease, opacity 0.25s ease;
+    }
+
     /* Contenedor de icono de personaje con fallback circular limpio */
     .char-badge {
       display: inline-flex;
@@ -2736,6 +2744,7 @@
       const rounds = t.rounds || [];
       const finalRound = rounds[rounds.length - 1];
       const champion = finalRound && finalRound[0] && finalRound[0].winner ? finalRound[0].winner : null;
+      const routingMap = getMatchRoutingMap(t);
 
       container.innerHTML = `
         <div class="space-y-5 animate-fade-up">
@@ -2783,11 +2792,12 @@
             </div>
           ` : ''}
 
-          <div class="bg-smash-card/60 border border-smash-border rounded-2xl p-4 sm:p-5 shadow-xl overflow-x-auto">
-            <div class="inline-flex gap-6 sm:gap-8 min-w-full items-stretch pb-2">
+          <div class="bg-smash-card/60 border border-smash-border rounded-2xl p-4 sm:p-6 shadow-xl overflow-x-auto">
+            <div id="singleBracketInner" class="inline-flex gap-10 sm:gap-14 min-w-full items-stretch pb-2 relative">
+              <svg id="singleConnectorsSvg" class="pointer-events-none absolute inset-0 w-full h-full z-0" style="overflow: visible;"></svg>
               ${rounds.map((round, rIdx) => `
-                <div class="w-72 sm:w-80 shrink-0 flex flex-col">
-                  <div class="bg-smash-elevated/90 border border-smash-border rounded-xl px-4 py-2.5 mb-4 flex items-center justify-between">
+                <div class="w-72 sm:w-80 shrink-0 flex flex-col relative z-10">
+                  <div class="bg-smash-elevated/95 border border-smash-border rounded-xl px-4 py-2.5 mb-5 flex items-center justify-between shadow-sm">
                     <span class="font-display font-bold text-sm uppercase tracking-wider text-white">
                       ${getRoundTitle(rIdx, rounds.length, 'single')}
                     </span>
@@ -2796,8 +2806,8 @@
                     </span>
                   </div>
 
-                  <div class="flex-1 flex flex-col justify-around gap-4">
-                    ${round.map((match, mIdx) => renderBracketMatchCard(match, 'single', rIdx, mIdx)).join('')}
+                  <div class="flex-1 flex flex-col justify-around gap-6">
+                    ${round.map((match, mIdx) => renderBracketMatchCard(match, 'single', rIdx, mIdx, routingMap[match.id])).join('')}
                   </div>
                 </div>
               `).join('')}
@@ -2805,12 +2815,15 @@
           </div>
         </div>
       `;
+
+      scheduleDrawConnectors();
     }
 
     function renderDoubleBracketView(t, container) {
       const { winners, losers, grandFinal } = t.doubleData;
       const gf1 = grandFinal[0];
       const gf2 = grandFinal[1];
+      const routingMap = getMatchRoutingMap(t);
 
       let champion = null;
       let championMatchIdx = 0;
@@ -2834,8 +2847,8 @@
               </div>
               <p class="text-xs sm:text-sm text-slate-400 mt-1">
                 ${isAdmin
-                  ? 'Los perdedores de Winners Bracket caen automáticamente a la Losers Bracket inferior.'
-                  : 'Vista en tiempo real • Toca cualquier encuentro para ver el historial de partidas.'}
+                  ? 'Las líneas muestran el avance directo de ganadores y cada tarjeta indica a qué set de Losers cae quien pierda.'
+                  : 'Vista en tiempo real • Sigue las líneas de conexión o toca cualquier encuentro para ver el historial.'}
               </p>
             </div>
 
@@ -2867,17 +2880,24 @@
           ` : ''}
 
           <!-- SECCIÓN SUPERIOR: WINNERS BRACKET + GRAN FINAL -->
-          <section class="bg-smash-card/60 border border-smash-border rounded-2xl p-4 sm:p-5 shadow-xl">
-            <div class="flex items-center gap-2.5 mb-4 pb-3 border-b border-smash-border">
-              <span class="w-3 h-3 rounded-full bg-smash-red shadow shadow-smash-red/50"></span>
-              <h3 class="font-display text-lg font-bold uppercase tracking-wider text-white">Winners Bracket & Gran Final</h3>
+          <section class="bg-smash-card/60 border border-smash-border rounded-2xl p-4 sm:p6 shadow-xl">
+            <div class="flex items-center justify-between flex-wrap gap-2 mb-4 pb-3 border-b border-smash-border">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3 h-3 rounded-full bg-smash-red shadow shadow-smash-red/50"></span>
+                <h3 class="font-display text-lg font-bold uppercase tracking-wider text-white">Winners Bracket & Gran Final</h3>
+              </div>
+              <div class="flex items-center gap-3 text-[11px] text-slate-400">
+                <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-smash-green inline-block rounded"></span> Avance confirmado</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-slate-500 inline-block rounded"></span> Siguiente cruce</span>
+              </div>
             </div>
 
             <div class="overflow-x-auto pb-3">
-              <div class="inline-flex gap-6 sm:gap-8 min-w-full items-stretch">
+              <div id="wbBracketInner" class="inline-flex gap-10 sm:gap-14 min-w-full items-stretch relative">
+                <svg id="wbConnectorsSvg" class="pointer-events-none absolute inset-0 w-full h-full z-0" style="overflow: visible;"></svg>
                 ${winners.map((round, rIdx) => `
-                  <div class="w-72 sm:w-80 shrink-0 flex flex-col">
-                    <div class="bg-smash-elevated/90 border border-smash-border rounded-xl px-4 py-2.5 mb-4 flex items-center justify-between">
+                  <div class="w-72 sm:w-80 shrink-0 flex flex-col relative z-10">
+                    <div class="bg-smash-elevated/95 border border-smash-border rounded-xl px-4 py-2.5 mb-5 flex items-center justify-between shadow-sm">
                       <span class="font-display font-bold text-sm uppercase tracking-wider text-white">
                         ${getRoundTitle(rIdx, winners.length, 'winners')}
                       </span>
@@ -2886,30 +2906,30 @@
                       </span>
                     </div>
 
-                    <div class="flex-1 flex flex-col justify-around gap-4">
-                      ${round.map((match, mIdx) => renderBracketMatchCard(match, 'winners', rIdx, mIdx)).join('')}
+                    <div class="flex-1 flex flex-col justify-around gap-6">
+                      ${round.map((match, mIdx) => renderBracketMatchCard(match, 'winners', rIdx, mIdx, routingMap[match.id])).join('')}
                     </div>
                   </div>
                 `).join('')}
 
-                <div class="w-72 sm:w-80 shrink-0 flex flex-col">
-                  <div class="bg-gradient-to-r from-amber-500/20 to-smash-red/20 border border-smash-gold/40 rounded-xl px-4 py-2.5 mb-4 flex items-center justify-between">
+                <div class="w-72 sm:w-80 shrink-0 flex flex-col relative z-10">
+                  <div class="bg-gradient-to-r from-amber-500/20 to-smash-red/20 border border-smash-gold/40 rounded-xl px-4 py-2.5 mb-5 flex items-center justify-between shadow-sm">
                     <span class="font-display font-bold text-sm uppercase tracking-wider text-smash-gold">
                       🏆 Gran Final
                     </span>
                     <span class="text-[11px] font-bold text-amber-200/80">WB vs LB</span>
                   </div>
 
-                  <div class="flex-1 flex flex-col justify-center gap-4">
+                  <div class="flex-1 flex flex-col justify-center gap-6">
                     <div>
                       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-1">Set 1 (Campeón WB vs Campeón LB)</div>
-                      ${renderBracketMatchCard(gf1, 'grandFinal', 0, 0)}
+                      ${renderBracketMatchCard(gf1, 'grandFinal', 0, 0, routingMap[gf1.id])}
                     </div>
 
                     ${gf2 && gf2.enabled ? `
                       <div class="animate-fade-up">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-smash-gold mb-1.5 px-1">⚡ Gran Final (Bracket Reset)</div>
-                        ${renderBracketMatchCard(gf2, 'grandFinal', 0, 1)}
+                        ${renderBracketMatchCard(gf2, 'grandFinal', 0, 1, routingMap[gf2.id])}
                       </div>
                     ` : ''}
                   </div>
@@ -2919,20 +2939,21 @@
           </section>
 
           <!-- SECCIÓN INFERIOR: LOSERS BRACKET -->
-          <section class="bg-smash-card/60 border border-smash-blue/30 rounded-2xl p-4 sm:p-5 shadow-xl">
+          <section class="bg-smash-card/60 border border-smash-blue/30 rounded-2xl p-4 sm:p6 shadow-xl">
             <div class="flex items-center justify-between flex-wrap gap-2 mb-4 pb-3 border-b border-smash-border">
               <div class="flex items-center gap-2.5">
                 <span class="w-3 h-3 rounded-full bg-smash-blue shadow shadow-smash-blue/50"></span>
                 <h3 class="font-display text-lg font-bold uppercase tracking-wider text-smash-blue">Losers Bracket</h3>
               </div>
-              <span class="text-xs text-slate-400">Segunda oportunidad • 1 derrota adicional = eliminación</span>
+              <span class="text-xs text-slate-400">Segunda oportunidad • El ganador de la final avanza a Gran Final (GF1)</span>
             </div>
 
             <div class="overflow-x-auto pb-3">
-              <div class="inline-flex gap-6 sm:gap-8 min-w-full items-stretch">
+              <div id="lbBracketInner" class="inline-flex gap-10 sm:gap-14 min-w-full items-stretch relative">
+                <svg id="lbConnectorsSvg" class="pointer-events-none absolute inset-0 w-full h-full z-0" style="overflow: visible;"></svg>
                 ${losers.map((round, lrIdx) => `
-                  <div class="w-72 sm:w-80 shrink-0 flex flex-col">
-                    <div class="bg-smash-elevated/90 border border-smash-blue/25 rounded-xl px-4 py-2.5 mb-4 flex items-center justify-between">
+                  <div class="w-72 sm:w-80 shrink-0 flex flex-col relative z-10">
+                    <div class="bg-smash-elevated/95 border border-smash-blue/25 rounded-xl px-4 py-2.5 mb-5 flex items-center justify-between shadow-sm">
                       <span class="font-display font-bold text-sm uppercase tracking-wider ${lrIdx === losers.length - 1 ? 'text-smash-blue' : 'text-slate-200'}">
                         ${getRoundTitle(lrIdx, losers.length, 'losers')}
                       </span>
@@ -2941,8 +2962,8 @@
                       </span>
                     </div>
 
-                    <div class="flex-1 flex flex-col justify-around gap-4">
-                      ${round.map((match, mIdx) => renderBracketMatchCard(match, 'losers', lrIdx, mIdx)).join('')}
+                    <div class="flex-1 flex flex-col justify-around gap-6">
+                      ${round.map((match, mIdx) => renderBracketMatchCard(match, 'losers', lrIdx, mIdx, routingMap[match.id])).join('')}
                     </div>
                   </div>
                 `).join('')}
@@ -2951,6 +2972,345 @@
           </section>
         </div>
       `;
+
+      scheduleDrawConnectors();
+    }
+
+    /**
+     * Calcula los códigos de cada set (#1, W1, L1, GF1), de dónde viene cada jugador
+     * y a qué set cae el perdedor en Doble Eliminación para eliminar confusiones.
+     */
+    function getMatchRoutingMap(t) {
+      const map = {};
+      if (!t) return map;
+
+      if (t.bracketType === 'double' && t.doubleData) {
+        const { winners, losers, grandFinal } = t.doubleData;
+        let wCounter = 1;
+        let lCounter = 1;
+
+        winners.forEach((round, rIdx) => {
+          round.forEach((m, mIdx) => {
+            map[m.id] = {
+              code: `W${wCounter++}`,
+              p1Hint: 'Por definir',
+              p2Hint: 'Por definir',
+              loserDestCode: null,
+              winnerDestCode: null
+            };
+          });
+        });
+
+        losers.forEach((round, lrIdx) => {
+          round.forEach((m, mIdx) => {
+            map[m.id] = {
+              code: `L${lCounter++}`,
+              p1Hint: 'Por definir',
+              p2Hint: 'Por definir',
+              loserDestCode: null,
+              winnerDestCode: null
+            };
+          });
+        });
+
+        if (grandFinal[0]) {
+          map[grandFinal[0].id] = {
+            code: 'GF1',
+            p1Hint: 'Campeón Winners',
+            p2Hint: 'Campeón Losers',
+            loserDestCode: null,
+            winnerDestCode: null
+          };
+        }
+        if (grandFinal[1]) {
+          map[grandFinal[1].id] = {
+            code: 'GF2',
+            p1Hint: 'Finalista WB',
+            p2Hint: 'Finalista LB',
+            loserDestCode: null,
+            winnerDestCode: null
+          };
+        }
+
+        // Enlazar orígenes y destinos en Winners Bracket
+        const k = winners.length;
+        for (let r = 0; r < k; r++) {
+          for (let m = 0; m < winners[r].length; m++) {
+            const match = winners[r][m];
+            const info = map[match.id];
+
+            if (r + 1 < k) {
+              const nextM = Math.floor(m / 2);
+              const nextMatch = winners[r + 1][nextM];
+              info.winnerDestCode = map[nextMatch.id].code;
+              if (m % 2 === 0) {
+                map[nextMatch.id].p1Hint = `Ganador ${info.code}`;
+              } else {
+                map[nextMatch.id].p2Hint = `Ganador ${info.code}`;
+              }
+            } else if (grandFinal[0]) {
+              info.winnerDestCode = 'GF1';
+              map[grandFinal[0].id].p1Hint = `Ganador ${info.code}`;
+            }
+
+            // Destino de caída a Losers Bracket
+            if (r === 0 && losers[0]) {
+              const lbM = Math.floor(m / 2);
+              const targetLb = losers[0][lbM];
+              if (targetLb) {
+                info.loserDestCode = map[targetLb.id].code;
+                if (m % 2 === 0) {
+                  map[targetLb.id].p1Hint = `Perdedor ${info.code}`;
+                } else {
+                  map[targetLb.id].p2Hint = `Perdedor ${info.code}`;
+                }
+              }
+            } else if (r >= 1) {
+              const targetLbRound = 2 * r - 1;
+              if (losers[targetLbRound]) {
+                const lbRoundLen = losers[targetLbRound].length;
+                const targetLbMatch = (r % 2 === 1) ? (lbRoundLen - 1 - m) : m;
+                const targetLb = losers[targetLbRound][targetLbMatch];
+                if (targetLb) {
+                  info.loserDestCode = map[targetLb.id].code;
+                  map[targetLb.id].p2Hint = `Perdedor ${info.code}`;
+                }
+              }
+            }
+          }
+        }
+
+        // Enlazar orígenes en Losers Bracket
+        for (let lr = 0; lr < losers.length; lr++) {
+          for (let m = 0; m < losers[lr].length; m++) {
+            const match = losers[lr][m];
+            const info = map[match.id];
+
+            if (lr + 1 < losers.length) {
+              if (lr % 2 === 0) {
+                const targetLb = losers[lr + 1][m];
+                info.winnerDestCode = map[targetLb.id].code;
+                map[targetLb.id].p1Hint = `Ganador ${info.code}`;
+              } else {
+                const nextM = Math.floor(m / 2);
+                const targetLb = losers[lr + 1][nextM];
+                info.winnerDestCode = map[targetLb.id].code;
+                if (m % 2 === 0) {
+                  map[targetLb.id].p1Hint = `Ganador ${info.code}`;
+                } else {
+                  map[targetLb.id].p2Hint = `Ganador ${info.code}`;
+                }
+              }
+            } else if (grandFinal[0]) {
+              info.winnerDestCode = 'GF1';
+              map[grandFinal[0].id].p2Hint = `Ganador ${info.code}`;
+            }
+          }
+        }
+      } else {
+        // Eliminación Única
+        const rounds = t.rounds || [];
+        let sCounter = 1;
+        rounds.forEach(round => {
+          round.forEach(m => {
+            map[m.id] = {
+              code: `#${sCounter++}`,
+              p1Hint: 'Por definir',
+              p2Hint: 'Por definir',
+              loserDestCode: null,
+              winnerDestCode: null
+            };
+          });
+        });
+
+        for (let r = 0; r < rounds.length - 1; r++) {
+          for (let m = 0; m < rounds[r].length; m++) {
+            const match = rounds[r][m];
+            const nextM = Math.floor(m / 2);
+            const nextMatch = rounds[r + 1][nextM];
+            const info = map[match.id];
+            info.winnerDestCode = map[nextMatch.id].code;
+            if (m % 2 === 0) {
+              map[nextMatch.id].p1Hint = `Ganador ${info.code}`;
+            } else {
+              map[nextMatch.id].p2Hint = `Ganador ${info.code}`;
+            }
+          }
+        }
+      }
+
+      return map;
+    }
+
+    /**
+     * Dibuja todas las líneas SVG estilizadas conectando cada set con su siguiente ronda.
+     */
+    function scheduleDrawConnectors() {
+      requestAnimationFrame(() => {
+        drawAllBracketConnectors();
+      });
+    }
+
+    function drawAllBracketConnectors() {
+      const t = getActiveTournament();
+      if (!t || t.status !== 'bracket' || currentView !== 'bracket') return;
+
+      if (t.bracketType === 'double' && t.doubleData) {
+        const { winners, losers, grandFinal } = t.doubleData;
+
+        // 1. Conexiones de Winners Bracket + Gran Final
+        const wbPairs = [];
+        for (let r = 0; r < winners.length; r++) {
+          for (let m = 0; m < winners[r].length; m++) {
+            const src = winners[r][m];
+            if (r + 1 < winners.length) {
+              const target = winners[r + 1][Math.floor(m / 2)];
+              wbPairs.push({
+                fromId: src.id,
+                toId: target.id,
+                type: 'fork',
+                active: Boolean(src.winner && src.winner !== 'BYE')
+              });
+            } else if (grandFinal[0]) {
+              wbPairs.push({
+                fromId: src.id,
+                toId: grandFinal[0].id,
+                type: 'straight',
+                active: Boolean(src.winner && src.winner !== 'BYE')
+              });
+            }
+          }
+        }
+
+        // Conexión vertical entre Gran Final Set 1 y Gran Final Reset si está habilitado
+        if (grandFinal[0] && grandFinal[1] && grandFinal[1].enabled) {
+          wbPairs.push({
+            fromId: grandFinal[0].id,
+            toId: grandFinal[1].id,
+            type: 'vertical-reset',
+            active: true
+          });
+        }
+
+        renderSvgConnectors('wbBracketInner', 'wbConnectorsSvg', wbPairs);
+
+        // 2. Conexiones de Losers Bracket
+        const lbPairs = [];
+        for (let lr = 0; lr < losers.length - 1; lr++) {
+          for (let m = 0; m < losers[lr].length; m++) {
+            const src = losers[lr][m];
+            if (lr % 2 === 0) {
+              const target = losers[lr + 1][m];
+              lbPairs.push({
+                fromId: src.id,
+                toId: target.id,
+                type: 'straight',
+                active: Boolean(src.winner && src.winner !== 'BYE')
+              });
+            } else {
+              const target = losers[lr + 1][Math.floor(m / 2)];
+              lbPairs.push({
+                fromId: src.id,
+                toId: target.id,
+                type: 'fork',
+                active: Boolean(src.winner && src.winner !== 'BYE')
+              });
+            }
+          }
+        }
+
+        renderSvgConnectors('lbBracketInner', 'lbConnectorsSvg', lbPairs);
+      } else {
+        // Eliminación Única
+        const rounds = t.rounds || [];
+        const singlePairs = [];
+        for (let r = 0; r < rounds.length - 1; r++) {
+          for (let m = 0; m < rounds[r].length; m++) {
+            const src = rounds[r][m];
+            const target = rounds[r + 1][Math.floor(m / 2)];
+            singlePairs.push({
+              fromId: src.id,
+              toId: target.id,
+              type: 'fork',
+              active: Boolean(src.winner && src.winner !== 'BYE')
+            });
+          }
+        }
+        renderSvgConnectors('singleBracketInner', 'singleConnectorsSvg', singlePairs);
+      }
+    }
+
+    function renderSvgConnectors(innerId, svgId, links) {
+      const innerEl = document.getElementById(innerId);
+      const svgEl = document.getElementById(svgId);
+      if (!innerEl || !svgEl) return;
+
+      const innerRect = innerEl.getBoundingClientRect();
+      if (innerRect.width === 0 || innerRect.height === 0) return;
+
+      svgEl.setAttribute('width', innerEl.scrollWidth);
+      svgEl.setAttribute('height', innerEl.scrollHeight);
+
+      let pathsMarkup = '';
+      let portsMarkup = '';
+
+      // Dibujar primero los inactivos y luego los activos (verdes) para que queden encima
+      const sortedLinks = [...links].sort((a, b) => Number(a.active) - Number(b.active));
+
+      sortedLinks.forEach(link => {
+        const fromEl = innerEl.querySelector(`[data-match-id="${link.fromId}"]`);
+        const toEl = innerEl.querySelector(`[data-match-id="${link.toId}"]`);
+        if (!fromEl || !toEl) return;
+
+        const fRect = fromEl.getBoundingClientRect();
+        const tRect = toEl.getBoundingClientRect();
+
+        const strokeColor = link.type === 'vertical-reset'
+          ? '#ffb703'
+          : link.active
+            ? '#10b981'
+            : '#3b446b';
+        const strokeWidth = link.active ? '2.75' : '2.25';
+
+        if (link.type === 'vertical-reset') {
+          const x1 = (fRect.left - innerRect.left) + fRect.width / 2;
+          const y1 = (fRect.bottom - innerRect.top);
+          const x2 = (tRect.left - innerRect.left) + tRect.width / 2;
+          const y2 = (tRect.top - innerRect.top);
+
+          pathsMarkup += `<path d="M ${x1} ${y1} L ${x2} ${y2}" class="bracket-line" stroke="${strokeColor}" stroke-width="2.5" stroke-dasharray="5 4" />`;
+          portsMarkup += `<circle cx="${x1}" cy="${y1}" r="3.5" fill="${strokeColor}" />`;
+          portsMarkup += `<circle cx="${x2}" cy="${y2}" r="3.5" fill="${strokeColor}" />`;
+          return;
+        }
+
+        const x1 = (fRect.right - innerRect.left);
+        const y1 = (fRect.top - innerRect.top) + fRect.height / 2;
+        const xt = (tRect.left - innerRect.left);
+        const yt = (tRect.top - innerRect.top) + tRect.height / 2;
+        const midX = x1 + (xt - x1) * 0.5;
+
+        let d = '';
+        if (Math.abs(yt - y1) < 2) {
+          d = `M ${x1} ${y1} L ${xt} ${yt}`;
+        } else if (link.type === 'fork') {
+          // Codo ortogonal limpio con esquina redondeada (estilo bracket clásica)
+          const dir = yt > y1 ? 1 : -1;
+          const r = Math.min(10, Math.abs(midX - x1) * 0.45, Math.abs(yt - y1) * 0.45);
+          d = `M ${x1} ${y1} L ${midX - r} ${y1} Q ${midX} ${y1} ${midX} ${y1 + dir * r} L ${midX} ${yt} L ${xt} ${yt}`;
+        } else {
+          // Conector 1-a-1 con doble esquina redondeada suave
+          const dir = yt > y1 ? 1 : -1;
+          const r = Math.min(10, Math.abs(midX - x1) * 0.45, Math.abs(yt - y1) * 0.45);
+          d = `M ${x1} ${y1} L ${midX - r} ${y1} Q ${midX} ${y1} ${midX} ${y1 + dir * r} L ${midX} ${yt - dir * r} Q ${midX} ${yt} ${midX + r} ${yt} L ${xt} ${yt}`;
+        }
+
+        pathsMarkup += `<path d="${d}" class="bracket-line" stroke="${strokeColor}" stroke-width="${strokeWidth}" />`;
+        portsMarkup += `<circle cx="${x1}" cy="${y1}" r="3.5" fill="${strokeColor}" />`;
+        portsMarkup += `<circle cx="${xt}" cy="${yt}" r="3.5" fill="${strokeColor}" />`;
+      });
+
+      svgEl.innerHTML = pathsMarkup + portsMarkup;
     }
 
     function getRoundTitle(rIdx, totalRounds, section) {
@@ -2967,13 +3327,18 @@
       return `${prefix}Ronda ${rIdx + 1}`;
     }
 
-    function renderBracketMatchCard(match, section, rIdx, mIdx) {
+    function renderBracketMatchCard(match, section, rIdx, mIdx, routingInfo) {
       const { p1Wins, p2Wins } = getMatchScore(match);
       const isBye = match.isBye || match.p1 === 'BYE' || match.p2 === 'BYE';
       const isReady = Boolean(match.p1 && match.p2 && !isBye);
 
       const p1Chars = [...new Set((match.games || []).map(g => g.p1Char).filter(Boolean))];
       const p2Chars = [...new Set((match.games || []).map(g => g.p2Char).filter(Boolean))];
+
+      const matchCode = routingInfo && routingInfo.code ? routingInfo.code : '';
+      const p1Hint = routingInfo && routingInfo.p1Hint ? routingInfo.p1Hint : 'Por definir';
+      const p2Hint = routingInfo && routingInfo.p2Hint ? routingInfo.p2Hint : 'Por definir';
+      const loserDestCode = (!isBye && routingInfo && routingInfo.loserDestCode) ? routingInfo.loserDestCode : null;
 
       let statusBadge = '';
       if (isBye) {
@@ -2993,25 +3358,37 @@
         : '';
 
       const cardClasses = isBye
-        ? 'is-bye opacity-75 cursor-default border-smash-border/60'
+        ? 'is-bye opacity-80 cursor-default border-smash-border/60'
         : isReady
           ? 'cursor-pointer border-smash-border'
-          : 'is-tbd opacity-65 cursor-default border-smash-border/50';
+          : 'is-tbd opacity-75 cursor-default border-smash-border/60';
 
       return `
-        <div ${clickableAttrs}
+        <div ${clickableAttrs} data-match-id="${match.id}"
           class="match-card bg-smash-card border ${cardClasses} rounded-2xl p-3.5 shadow-md select-none">
-          <div class="flex items-center justify-between mb-2.5">
-            <span class="text-[11px] font-display font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-smash-elevated text-slate-300 border border-smash-border">
-              ${match.format.toUpperCase()}
-            </span>
+          <div class="flex items-center justify-between gap-1.5 mb-2.5">
+            <div class="flex items-center gap-1.5">
+              ${matchCode ? `
+                <span class="text-[11px] font-display font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-smash-bg text-smash-gold border border-smash-border">
+                  ${escapeHTML(matchCode)}
+                </span>
+              ` : ''}
+              <span class="text-[11px] font-display font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-smash-elevated text-slate-300 border border-smash-border">
+                ${match.format.toUpperCase()}
+              </span>
+              ${loserDestCode ? `
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-smash-blue/10 text-smash-blue border border-smash-blue/25" title="Quien pierda este set baja a ${escapeHTML(loserDestCode)} en Losers Bracket">
+                  Pierde → ${escapeHTML(loserDestCode)}
+                </span>
+              ` : ''}
+            </div>
             ${statusBadge}
           </div>
 
           <div class="flex items-center justify-between gap-2 py-1.5 px-2 rounded-xl ${match.winner && match.winner === match.p1 ? 'bg-emerald-500/10 border border-emerald-500/30' : 'bg-smash-elevated/50'}">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="text-sm font-bold truncate ${match.p1 === 'BYE' ? 'text-slate-500 italic' : match.p1 ? (match.winner === match.p1 ? 'text-smash-green' : 'text-white') : 'text-slate-500 italic'}">
-                ${match.p1 ? escapeHTML(match.p1) : 'Por definir'}
+              <span class="text-sm font-bold truncate ${match.p1 === 'BYE' ? 'text-slate-500 italic' : match.p1 ? (match.winner === match.p1 ? 'text-smash-green' : 'text-white') : 'text-slate-500 italic text-xs'}">
+                ${match.p1 ? escapeHTML(match.p1) : escapeHTML(p1Hint)}
               </span>
               ${p1Chars.length > 0 ? `
                 <div class="flex items-center -space-x-1.5 shrink-0">
@@ -3026,8 +3403,8 @@
 
           <div class="flex items-center justify-between gap-2 py-1.5 px-2 rounded-xl mt-1.5 ${match.winner && match.winner === match.p2 ? 'bg-emerald-500/10 border border-emerald-500/30' : 'bg-smash-elevated/50'}">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="text-sm font-bold truncate ${match.p2 === 'BYE' ? 'text-slate-500 italic' : match.p2 ? (match.winner === match.p2 ? 'text-smash-green' : 'text-white') : 'text-slate-500 italic'}">
-                ${match.p2 ? escapeHTML(match.p2) : 'Por definir'}
+              <span class="text-sm font-bold truncate ${match.p2 === 'BYE' ? 'text-slate-500 italic' : match.p2 ? (match.winner === match.p2 ? 'text-smash-green' : 'text-white') : 'text-slate-500 italic text-xs'}">
+                ${match.p2 ? escapeHTML(match.p2) : escapeHTML(p2Hint)}
               </span>
               ${p2Chars.length > 0 ? `
                 <div class="flex items-center -space-x-1.5 shrink-0">
@@ -3734,7 +4111,12 @@
     window.addEventListener('DOMContentLoaded', () => {
       renderAll();
       initFirebaseSync();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(scheduleDrawConnectors);
+      }
     });
+
+    window.addEventListener('resize', scheduleDrawConnectors);
   </script>
 </body>
 </html>
